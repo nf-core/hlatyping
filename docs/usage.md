@@ -17,13 +17,13 @@ When `.fastq{.gz}` files are provided, the pipeline extracts reads and maps them
 When `.bam` files are provided, the pipeline handles them in two ways depending on the selected tools:
 
 - **OptiType / HLA-HD**: Reads are extracted from the BAM file using `samtools`, converted to FASTQ, and then processed through the standard FASTQ pipeline path.
-- **HLA\*LA**: BAM files are used directly. The BAM is re-compressed to BGZF format, indexed, and passed to HLA\*LA along with the graph reference. **Important:** HLA\*LA requires genome-aligned BAM files (e.g., aligned to GRCh38), not HLA-reference-aligned BAMs. For FASTQ input, see [FASTQ input for HLA\*LA and SpecHLA](#fastq-input-for-hlala-and-spechla).
+- **HLA\*LA**: BAM files are used directly. The BAM is re-compressed to BGZF format, indexed, and passed to HLA\*LA along with the graph reference. HLA\*LA requires genome-aligned BAM files (e.g., aligned to GRCh38), not HLA-reference-aligned BAMs. For FASTQ input, see [FASTQ input for HLA\*LA and SpecHLA](#fastq-input-for-hlala-and-spechla).
 
 ### FASTQ input for HLA\*LA and SpecHLA
 
 HLA\*LA and SpecHLA need a genome-aligned BAM. The pipeline aligns FASTQ samples to GRCh38 with `bwa-mem2` (DNA) or `STAR` (RNA) and publishes the BAM under `<outdir>/alignment/`. Samplesheet BAMs are used directly, and one samplesheet can contain both.
 
-Provide the reference with `--genome hg38` or `--fasta /path/to/GRCh38.fasta`. `--genome` accepts only the GRCh38 iGenomes builds `hg38` (UCSC naming) and `GRCh38` (NCBI naming). HLA\*LA requires UCSC/1000G contig names (`chr6`, `chrUn_KI270302v1`), so use `--genome hg38` or a UCSC-named `--fasta` with HLA\*LA. The pipeline stops after indexing if the contig names do not match. SpecHLA accepts both naming styles.
+Provide the reference with `--genome hg38` or `--fasta /path/to/GRCh38.fasta`. `--genome` accepts only the GRCh38 iGenomes builds `hg38` and `GRCh38`; both use UCSC contig names. HLA\*LA requires UCSC/1000G contig names (`chr6`, `chrUn_KI270302v1`), so a custom `--fasta` must use them when HLA\*LA runs. The pipeline stops after indexing if the contig names do not match. SpecHLA accepts both naming styles.
 
 - `--bwamem2` and `--star_index` reuse pre-built indices. The STAR index must match the STAR version of the pipeline.
 - `--gtf` builds an annotation-aware STAR index.

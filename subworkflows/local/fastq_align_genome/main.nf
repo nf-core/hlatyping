@@ -8,12 +8,12 @@ include { validateHlalaReference  } from '../utils_nfcore_hlatyping_pipeline'
 
 workflow FASTQ_ALIGN_GENOME {
     take:
-    ch_reads        // channel: [ val(meta), [ reads ] ]
-    genome_fasta    // string: path to genome FASTA
-    fasta_fai       // string: path to FASTA index
-    bwamem2_index   // string: path to bwa-mem2 index
-    star_index      // string: path to STAR index
-    gtf             // string: path to GTF
+    ch_reads // channel: [ val(meta), [ reads ] ]
+    genome_fasta // string: path to genome FASTA
+    fasta_fai // string: path to FASTA index
+    bwamem2_index // string: path to bwa-mem2 index
+    star_index // string: path to STAR index
+    gtf // string: path to GTF
     check_hlala_ref // boolean: fail on contig names HLA*LA cannot match
 
     main:
@@ -24,8 +24,8 @@ workflow FASTQ_ALIGN_GENOME {
         }
         .set { ch_reads_by_type }
 
-    def ch_fasta_dna = ch_reads_by_type.dna.map { _meta, _reads -> [[id: 'genome'], file(genome_fasta, checkIfExists: true)] }.first()
-    def ch_fasta_rna = ch_reads_by_type.rna.map { _meta, _reads -> [[id: 'genome'], file(genome_fasta, checkIfExists: true)] }.first()
+    def ch_fasta_dna = ch_reads_by_type.dna.first().map { _meta, _reads -> [[id: 'genome'], file(genome_fasta, checkIfExists: true)] }
+    def ch_fasta_rna = ch_reads_by_type.rna.first().map { _meta, _reads -> [[id: 'genome'], file(genome_fasta, checkIfExists: true)] }
     def ch_fasta = ch_fasta_dna.mix(ch_fasta_rna).first()
     def ch_gtf = gtf
         ? channel.value([[id: 'genome'], file(gtf, checkIfExists: true)])
@@ -52,16 +52,13 @@ workflow FASTQ_ALIGN_GENOME {
     FASTQ_ALIGN_STAR(ch_reads_by_type.rna, ch_star, ch_gtf, true, ch_fasta_fai, channel.value([[id: 'no_transcripts'], [], []]))
 
     emit:
-    bam_bai = BAM_SORT_STATS_SAMTOOLS.out.bam.join(BAM_SORT_STATS_SAMTOOLS.out.index)
-        .mix(FASTQ_ALIGN_STAR.out.bam.join(FASTQ_ALIGN_STAR.out.index)) // channel: [ val(meta), path(bam), path(bai) ]
-    mqc     = BAM_SORT_STATS_SAMTOOLS.out.stats
-        .mix(
-            BAM_SORT_STATS_SAMTOOLS.out.flagstat,
-            BAM_SORT_STATS_SAMTOOLS.out.idxstats,
-            FASTQ_ALIGN_STAR.out.stats,
-            FASTQ_ALIGN_STAR.out.flagstat,
-            FASTQ_ALIGN_STAR.out.idxstats,
-            FASTQ_ALIGN_STAR.out.log_final,
-        )
-        .map { _meta, f -> f } // channel: path(mqc)
+    bam_bai = BAM_SORT_STATS_SAMTOOLS.out.bam.join(BAM_SORT_STATS_SAMTOOLS.out.index).mix(FASTQ_ALIGN_STAR.out.bam.join(FASTQ_ALIGN_STAR.out.index))
+    mqc     = BAM_SORT_STATS_SAMTOOLS.out.stats.mix(
+        BAM_SORT_STATS_SAMTOOLS.out.flagstat,
+        BAM_SORT_STATS_SAMTOOLS.out.idxstats,
+        FASTQ_ALIGN_STAR.out.stats,
+        FASTQ_ALIGN_STAR.out.flagstat,
+        FASTQ_ALIGN_STAR.out.idxstats,
+        FASTQ_ALIGN_STAR.out.log_final,
+    ).map { _meta, f -> f }
 }

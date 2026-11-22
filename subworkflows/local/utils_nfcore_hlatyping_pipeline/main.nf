@@ -190,22 +190,8 @@ workflow PIPELINE_COMPLETION {
 //
 def validateInputParameters() {
     genomeExistsError()
-    validateToolsParam()
     validateHlahdPath()
     validateHlalaGraphDir()
-}
-
-//
-// Validate tools parameter contains only supported tools
-//
-def validateToolsParam() {
-    def tools = params.tools ?: 'optitype'
-    def valid_tools = ['optitype', 'hlahd', 'hlala', 'immunotype', 'spechla']
-    def tool_list = tools.tokenize(',')
-    def invalid_tools = tool_list.findAll { tool -> tool.trim() !in valid_tools }
-    if (invalid_tools) {
-        error("Invalid tools found: ${invalid_tools.join(',')}.\nValid tools: ${valid_tools.join(',')}")
-    }
 }
 
 //
@@ -277,13 +263,14 @@ def validateInputSamplesheet(input, fasta) {
     def input_type = first_file.name.endsWith('.bam') ? 'bam'
         : (first_file.name.endsWith('.tsv') ? 'tsv' : 'fastq')
     def selected = params.tools.tokenize(',')
-    def align_tools = selected.intersect(metas[0].seq_type == 'rna' ? ['spechla'] : ['hlala', 'spechla'])
+    def read_tools = ['optitype', 'hlahd', 'spechla'] + (metas[0].seq_type == 'rna' ? [] : ['hlala'])
+    def align_tools = selected.intersect(read_tools - ['optitype', 'hlahd'])
 
     if (input_type == 'tsv' && !('immunotype' in selected)) {
         error("Sample '${metas[0].id}' is peptide/TSV input; add 'immunotype' to --tools.")
     }
-    if (input_type != 'tsv' && !selected.intersect(['optitype', 'hlala', 'spechla', 'hlahd'])) {
-        error("Sample '${metas[0].id}' is ${input_type.toUpperCase()} input; add optitype, hlala, spechla or hlahd to --tools.")
+    if (input_type != 'tsv' && !selected.intersect(read_tools)) {
+        error("Sample '${metas[0].id}' is ${metas[0].seq_type.toUpperCase()} ${input_type.toUpperCase()} input; add one of ${read_tools.join(', ')} to --tools.")
     }
     if (input_type == 'fastq' && align_tools && !fasta) {
         error("${align_tools.join('/')} on FASTQ sample '${metas[0].id}' needs --genome hg38 or --fasta.")
@@ -396,14 +383,12 @@ def validateMd5(file, expectedMd5, label = null) {
     if (actual != expectedMd5) error "MD5 mismatch for ${label ?: file.name}: expected ${expectedMd5}, got ${actual}"
 }
 
-//
-// Fail if the reference uses contig names HLA*LA cannot match
-//
 def validateHlalaReference(fai) {
-    def incompatible = fai.readLines().findResults { line -> line.tokenize('\t')[0] }.findAll { contig ->
-        contig ==~ /^[A-Z]{2}\d+\.\d+$/ ||       // GENCODE/GenBank unplaced scaffold, e.g. GL000008.2, KI270302.1
-        contig ==~ /^([1-9]|1[0-9]|2[0-2]|MT)$/  // Ensembl bare chromosome / MT (no 'chr' prefix)
-    }
+    def gencode_scaffold = ~/[A-Z]{2}\d+\.\d+/
+    def ensembl_chromosome = ~/([1-9]|1[0-9]|2[0-2]|MT)/
+    def incompatible = fai.readLines()
+        .collect { line -> line.tokenize('\t')[0] }
+        .findAll { contig -> contig ==~ gencode_scaffold || contig ==~ ensembl_chromosome }
     if (incompatible) {
         error(
             "HLA*LA cannot use this reference: contigs like ${incompatible.take(3).join(', ')} are GENCODE/Ensembl-named. " +

@@ -102,23 +102,19 @@ workflow HLATYPING {
     //
     CAT_FASTQ(ch_input_files.fastq_multiple).reads.set { ch_cat_fastq }
 
-    def ch_aligned = channel.empty()
-
-    if (tool_list.intersect(['hlala', 'spechla'])) {
-        FASTQ_ALIGN_GENOME(
-            ch_input_files.fastq_single
-                .mix(ch_cat_fastq)
-                .filter { meta, _reads -> meta.seq_type != 'rna' || 'spechla' in tool_list },
-            genome_fasta,
-            params.fasta_fai,
-            params.bwamem2,
-            params.star_index,
-            params.gtf,
-            'hlala' in tool_list,
-        )
-        ch_aligned = FASTQ_ALIGN_GENOME.out.bam_bai
-        ch_multiqc_files = ch_multiqc_files.mix(FASTQ_ALIGN_GENOME.out.mqc)
-    }
+    FASTQ_ALIGN_GENOME(
+        ch_input_files.fastq_single
+            .mix(ch_cat_fastq)
+            .filter { meta, _reads -> tool_list.intersect(meta.seq_type == 'rna' ? ['spechla'] : ['hlala', 'spechla']) },
+        genome_fasta,
+        params.fasta_fai,
+        params.bwamem2,
+        params.star_index,
+        params.gtf,
+        'hlala' in tool_list,
+    )
+    def ch_aligned = FASTQ_ALIGN_GENOME.out.bam_bai
+    ch_multiqc_files = ch_multiqc_files.mix(FASTQ_ALIGN_GENOME.out.mqc)
 
     // determine BAM pairedness for fastq conversion
     CHECK_PAIRED(ch_bam.for_fastq_conversion)
