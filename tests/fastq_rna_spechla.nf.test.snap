@@ -4,7 +4,7 @@
             18,
             {
                 "FASTQC": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "SAMTOOLS_FAIDX": {
                     "samtools": "1.23.1"
@@ -92,7 +92,7 @@
                 ".stub:md5,d41d8cd98f00b204e9800998ecf8427e"
             ]
         ],
-        "timestamp": "2026-06-17T10:54:26.486376986",
+        "timestamp": "2026-12-01T07:51:35.0664762",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

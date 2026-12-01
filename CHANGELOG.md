@@ -39,10 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | `SpecHLA`    | -           | 1.0.12      |
 | `bwa-mem2`   | -           | 2.2.1       |
 | `STAR`       | -           | 2.7.11b     |
+| `FastQC`     | 0.12.1      | 0.13.0      |
 | `MultiQC`    | 1.32        | 1.35        |
 | `OptiType`   | 1.3.5       | 1.5.0       |
 | `samtools`   | 1.21        | 1.23.1      |
-| `nf-core`    | 3.5.1       | 4.1.0       |
+| `nf-core`    | 3.5.1       | 4.2.2       |
 | `mhcgnomes`  | -           | 1.8.6       |
 | `Nextflow`   | 25.04.2     | 25.10.4     |
 

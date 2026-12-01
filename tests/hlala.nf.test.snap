@@ -7,7 +7,7 @@
                     "samtools": "1.16.1"
                 },
                 "FASTQC": {
-                    "fastqc": "0.12.1"
+                    "fastqc": "0.13.0"
                 },
                 "HLALA_INDEXGRAPH": {
                     "bwa": "0.7.12-r1039"
