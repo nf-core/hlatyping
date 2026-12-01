@@ -47,6 +47,7 @@
                 "tools": {
                     "type": "string",
                     "default": "optitype",
+                    "pattern": "^(optitype|hlahd|hlala|spechla|immunotype)(,(optitype|hlahd|hlala|spechla|immunotype))*$",
                     "help_text": "Specifies the tool(s) to use. Multiple tools can be combined in a list separated by comma.\nAvailable are: `optitype`, `hlahd`, `hlala`, `immunotype`, `spechla`.",
                     "description": "Specifies the hlatyping tool(s) to use."
                 }
@@ -137,7 +138,7 @@
                     "format": "directory-path",
                     "fa_icon": "fas fa-folder-open",
                     "description": "Path to pre-built HLA*LA graph parent directory (optional).",
-                    "help_text": "Path to the parent directory containing the HLA*LA graph (e.g., the directory that contains `PRG_MHC_GRCh38_withIMGT/`). If provided, skips graph download entirely. Takes precedence over `hlala_graph_tarball`."
+                    "help_text": "Path to the parent directory containing the HLA*LA graph (e.g., the directory that contains `PRG_MHC_GRCh38_withIMGT/`). If provided, skips graph download entirely. Takes precedence over `hlala_graph_tarball`. The graph must hold the bwa index of `extendedReferenceGenome/extendedReferenceGenome.fa`."
                 }
             }
         },
@@ -166,9 +167,54 @@
             "properties": {
                 "genome": {
                     "type": "string",
-                    "description": "Name of iGenomes reference.",
+                    "description": "Name of the iGenomes GRCh38 reference. Both builds use UCSC contig names.",
+                    "enum": ["hg38", "GRCh38"],
                     "fa_icon": "fas fa-book",
                     "help_text": "If using a reference genome configured in the pipeline using iGenomes, use this parameter to give the ID for the reference. This is then used to build the full paths for all required reference genome files e.g. `--genome GRCh38`. \n\nSee the [nf-core website docs](https://nf-co.re/usage/reference_genomes) for more details."
+                },
+                "fasta": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "mimetype": "text/plain",
+                    "pattern": "^\\S+\\.fn?a(sta)?(\\.gz)?$",
+                    "description": "Path to GRCh38 genome FASTA. Required for HLA*LA/SpecHLA from FASTQ input if --genome is not set.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "fasta_fai": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.fai$",
+                    "description": "Path to FASTA index (.fai). Built automatically if not provided.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "bwamem2": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to a pre-built bwa-mem2 index directory. Built automatically if not provided.",
+                    "fa_icon": "fas fa-folder-open"
+                },
+                "star_index": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "exists": true,
+                    "description": "Path to a pre-built STAR index directory (must match the installed STAR version). Built genome-only if not provided.",
+                    "fa_icon": "fas fa-folder-open"
+                },
+                "gtf": {
+                    "type": "string",
+                    "format": "file-path",
+                    "exists": true,
+                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
+                    "description": "Optional GTF. If provided, the STAR index is built annotation-aware; otherwise genome-only.",
+                    "fa_icon": "far fa-file-code"
+                },
+                "save_reference": {
+                    "type": "boolean",
+                    "description": "Publish built reference indices to the output directory.",
+                    "fa_icon": "fas fa-save"
                 },
                 "igenomes_ignore": {
                     "type": "boolean",

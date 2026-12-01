@@ -33,6 +33,7 @@ workflow PIPELINE_INITIALISATION {
     help // boolean: Display help message and exit
     help_full // boolean: Show the full help message
     show_hidden // boolean: Show hidden parameters in the help message
+    fasta //  string: Path to genome FASTA
 
     main:
 
@@ -123,7 +124,7 @@ workflow PIPELINE_INITIALISATION {
         }
         .groupTuple()
         .map { samplesheet ->
-            validateInputSamplesheet(samplesheet)
+            validateInputSamplesheet(samplesheet, fasta)
         }
         .map { meta, input_files ->
             return [meta, input_files.flatten()]
@@ -189,21 +190,8 @@ workflow PIPELINE_COMPLETION {
 //
 def validateInputParameters() {
     genomeExistsError()
-    validateToolsParam()
     validateHlahdPath()
-}
-
-//
-// Validate tools parameter contains only supported tools
-//
-def validateToolsParam() {
-    def tools = params.tools ?: 'optitype'
-    def valid_tools = ['optitype', 'hlahd', 'hlala', 'immunotype', 'spechla']
-    def tool_list = tools.tokenize(',')
-    def invalid_tools = tool_list.findAll { tool -> tool.trim() !in valid_tools }
-    if (invalid_tools) {
-        error("Invalid tools found: ${invalid_tools.join(',')}.\nValid tools: ${valid_tools.join(',')}")
-    }
+    validateHlalaGraphDir()
 }
 
 //
@@ -221,9 +209,25 @@ def validateHlahdPath() {
 }
 
 //
+// Validate that a user-supplied HLA*LA graph holds the bwa index of the extended reference genome
+//
+def validateHlalaGraphDir() {
+    def tools = params.tools ?: 'optitype'
+    if ("hlala" in tools.tokenize(",") && params.hlala_graph_dir) {
+        def fasta = "${params.hlala_graph_dir}/PRG_MHC_GRCh38_withIMGT/extendedReferenceGenome/extendedReferenceGenome.fa"
+        def missing = ['amb', 'ann', 'bwt', 'pac', 'sa'].findAll { suffix -> !file("${fasta}.${suffix}").exists() }
+        if (missing) {
+            error(
+                "The HLA*LA graph in --hlala_graph_dir has no complete bwa index (missing: ${missing.join(', ')}).\n" + "Build it once before the run with: bwa index ${fasta}"
+            )
+        }
+    }
+}
+
+//
 // Validate channels from input samplesheet
 //
-def validateInputSamplesheet(input) {
+def validateInputSamplesheet(input, fasta) {
     def (metas, fastqs) = input[1..2]
 
     // Check that multiple runs of the same sample are of the same datatype i.e. single-end / paired-end
@@ -255,16 +259,24 @@ def validateInputSamplesheet(input) {
         }
     }
 
-    // SpecHLA is BAM-only in hlatyping: it consumes a genome-aligned BAM via
-    // ExtractHLAread. Reject FASTQ/TSV samples here rather than failing later.
     def first_file = fastqs[0][0]
     def input_type = first_file.name.endsWith('.bam') ? 'bam'
         : (first_file.name.endsWith('.tsv') ? 'tsv' : 'fastq')
-    if (input_type != 'bam' && "spechla" in (params.tools ?: 'optitype').tokenize(',')) {
-        error(
-            "SpecHLA requires a genome-aligned BAM, but sample '${metas[0].id}' is '${input_type}' input.\n" +
-            "Either remove --tools spechla, or supply a genome-aligned BAM for this sample."
-        )
+    def selected = params.tools.tokenize(',')
+    def read_tools = ['optitype', 'hlahd', 'spechla'] + (metas[0].seq_type == 'rna' ? [] : ['hlala'])
+    def align_tools = selected.intersect(read_tools - ['optitype', 'hlahd'])
+
+    if (input_type == 'tsv' && !('immunotype' in selected)) {
+        error("Sample '${metas[0].id}' is peptide/TSV input; add 'immunotype' to --tools.")
+    }
+    if (input_type != 'tsv' && !selected.intersect(read_tools)) {
+        error("Sample '${metas[0].id}' is ${metas[0].seq_type.toUpperCase()} ${input_type.toUpperCase()} input; add one of ${read_tools.join(', ')} to --tools.")
+    }
+    if (input_type == 'fastq' && align_tools && !fasta) {
+        error("${align_tools.join('/')} on FASTQ sample '${metas[0].id}' needs --genome hg38 or --fasta.")
+    }
+    if ('hlala' in selected && metas[0].seq_type == 'rna') {
+        log.warn("Skipping HLA*LA for RNA sample '${metas[0].id}'; HLA*LA has no RNA mode.")
     }
 
     return [metas[0], fastqs]
@@ -369,4 +381,18 @@ def validateMd5(file, expectedMd5, label = null) {
     if (workflow.stubRun) return
     def actual = file.withInputStream { org.apache.commons.codec.digest.DigestUtils.md5Hex(it) }
     if (actual != expectedMd5) error "MD5 mismatch for ${label ?: file.name}: expected ${expectedMd5}, got ${actual}"
+}
+
+def validateHlalaReference(fai) {
+    def gencode_scaffold = ~/[A-Z]{2}\d+\.\d+/
+    def ensembl_chromosome = ~/([1-9]|1[0-9]|2[0-2]|MT)/
+    def incompatible = fai.readLines()
+        .collect { line -> line.tokenize('\t')[0] }
+        .findAll { contig -> contig ==~ gencode_scaffold || contig ==~ ensembl_chromosome }
+    if (incompatible) {
+        error(
+            "HLA*LA cannot use this reference: contigs like ${incompatible.take(3).join(', ')} are GENCODE/Ensembl-named. " +
+            "Use --genome hg38 or a UCSC-named GRCh38 --fasta."
+        )
+    }
 }
